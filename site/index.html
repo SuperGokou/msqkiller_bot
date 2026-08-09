@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MSQ-KILLER // DISTRIBUTED LASER INTERDICTION SYSTEM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira:wght@300;400;500;600;700;800&family=Share+Tech+Mono&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07090C; --panel:#0B0F13; --panel2:#0E141A;
+  --line:rgba(126,160,168,.16); --line2:rgba(126,160,168,.30);
+  --amber:#FFB000; --amber-dim:#9c6e08; --green:#38E08A; --red:#FF3B3B;
+  --dim:#7E8A8F; --ink:#D6E0E2;
+  --fd:'Saira',sans-serif; --fm:'Share Tech Mono',monospace; --fc:'Noto Sans SC',sans-serif;
+  --glow:0 0 8px rgba(255,176,0,.35);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--fd)}
+::selection{background:var(--amber);color:#000}
+.deck{width:100%;height:100vh;overflow:hidden;position:relative;cursor:crosshair}
+.slides{width:100%;height:100%;transition:transform .7s cubic-bezier(.7,0,.2,1)}
+.slide{width:100%;height:100vh;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:8vh 8vw 7vh}
+
+/* ---- global instrument overlays ---- */
+.grid-bg{position:absolute;inset:0;z-index:0;
+  background-image:
+    linear-gradient(var(--line) 1px,transparent 1px),
+    linear-gradient(90deg,var(--line) 1px,transparent 1px),
+    linear-gradient(rgba(126,160,168,.05) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(126,160,168,.05) 1px,transparent 1px);
+  background-size:140px 140px,140px 140px,28px 28px,28px 28px;}
+.scan{position:absolute;inset:0;z-index:60;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.18) 3px 4px);mix-blend-mode:multiply;opacity:.5}
+.vignette{position:absolute;inset:0;z-index:61;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+.feed{position:absolute;inset:0;z-index:0;background-size:cover;background-position:center;
+  filter:grayscale(1) sepia(.7) hue-rotate(354deg) brightness(.5) contrast(1.05);opacity:.12;mix-blend-mode:luminosity}
+
+/* ---- HUD frame (injected per slide) ---- */
+.frame{position:absolute;inset:0;z-index:40;pointer-events:none}
+.frame .br{position:absolute;width:26px;height:26px;border:2px solid var(--amber);opacity:.7}
+.frame .br.tl{top:26px;left:26px;border-right:none;border-bottom:none}
+.frame .br.tr{top:26px;right:26px;border-left:none;border-bottom:none}
+.frame .br.bl{bottom:26px;left:26px;border-right:none;border-top:none}
+.frame .br.brr{bottom:26px;right:26px;border-left:none;border-top:none}
+.hud-top{position:absolute;top:30px;left:60px;right:60px;display:flex;justify-content:space-between;
+  font-family:var(--fm);font-size:.66rem;letter-spacing:.18em;color:var(--amber);text-transform:uppercase}
+.hud-top .r{color:var(--dim)}
+.hud-top .r b{color:var(--green);font-weight:400}
+.hud-bot{position:absolute;bottom:30px;left:60px;right:60px;display:flex;justify-content:space-between;align-items:flex-end;
+  font-family:var(--fm);font-size:.6rem;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+.ruler{flex:1;height:10px;margin-right:18px;border-left:1px solid var(--line2);
+  background-image:repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px 28px);align-self:flex-end}
+.watermark{position:absolute;right:54px;bottom:46px;font-family:var(--fd);font-weight:800;font-size:13rem;
+  line-height:.8;color:transparent;-webkit-text-stroke:1px rgba(126,160,168,.10);z-index:39;pointer-events:none;user-select:none}
+.lrail{position:absolute;left:30px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;
+  font-family:var(--fm);font-size:.62rem;letter-spacing:.32em;color:var(--dim);text-transform:uppercase;z-index:41}
+
+/* ---- typography ---- */
+.content{position:relative;z-index:30;width:100%;max-width:1180px}
+.kicker{font-family:var(--fm);font-size:.7rem;letter-spacing:.32em;text-transform:uppercase;color:var(--amber);
+  display:inline-flex;align-items:center;gap:10px;margin-bottom:1.1rem}
+.kicker::before{content:"";width:30px;height:1px;background:var(--amber);display:inline-block}
+h1,h2{font-family:var(--fd);font-weight:700;line-height:1.04;letter-spacing:-.01em}
+h2{font-size:clamp(1.7rem,3.8vw,3.1rem);color:var(--ink)}
+h3{font-family:var(--fd);font-weight:600;font-size:1.05rem;letter-spacing:.01em}
+.amber{color:var(--amber);text-shadow:var(--glow)}
+.green{color:var(--green)} .red{color:var(--red)}
+p,li{font-family:var(--fc);font-size:clamp(.9rem,1.15vw,1.08rem);line-height:1.75;color:var(--ink);font-weight:300}
+.mono{font-family:var(--fm)}
+.lead{max-width:560px}
+.sub{color:var(--dim);font-size:.86rem;margin-top:.5rem;font-family:var(--fc)}
+
+/* ---- icon system ---- */
+.ic{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ic.lg{width:34px;height:34px}
+
+/* ---- nav ---- */
+.rail{position:fixed;right:30px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:100}
+.rail b{width:22px;height:2px;background:var(--line2);cursor:pointer;transition:.3s;display:block}
+.rail b.on{background:var(--amber);box-shadow:var(--glow);width:34px}
+.counter{position:fixed;left:30px;bottom:30px;font-family:var(--fm);font-size:.7rem;letter-spacing:.16em;color:var(--amber);z-index:100}
+.counter small{color:var(--dim)}
+.hint{position:fixed;left:50%;transform:translateX(-50%);bottom:30px;font-family:var(--fm);font-size:.6rem;letter-spacing:.12em;color:var(--dim);z-index:100}
+.pbar{position:fixed;top:0;left:0;height:2px;background:var(--amber);box-shadow:var(--glow);z-index:110;transition:width .6s cubic-bezier(.7,0,.2,1)}
+
+/* ---- TITLE slide ---- */
+.title-wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:5vw;align-items:center;width:100%;max-width:1180px}
+@media(max-width:900px){.title-wrap{grid-template-columns:1fr}}
+.sysname{font-family:var(--fd);font-weight:800;font-size:clamp(3.4rem,9vw,7.5rem);line-height:.9;letter-spacing:-.02em;color:var(--ink)}
+.sysname em{font-style:normal;color:var(--amber);text-shadow:var(--glow)}
+.desig{font-family:var(--fm);font-size:.8rem;letter-spacing:.34em;color:var(--amber);text-transform:uppercase;margin-bottom:1.4rem}
+.subname{font-family:var(--fc);color:var(--dim);font-size:1rem;margin-top:1.2rem;max-width:440px;line-height:1.8}
+.boot{margin-top:1.8rem;font-family:var(--fm);font-size:.72rem;color:var(--dim);line-height:1.9}
+.boot span{color:var(--green)}
+.scope{position:relative;aspect-ratio:1;max-width:380px;margin:0 auto;width:100%}
+.scope .ring{position:absolute;inset:0;border:1px solid var(--line2);border-radius:50%}
+.scope .ring.r2{inset:18%} .scope .ring.r3{inset:36%} .scope .ring.r4{inset:54%}
+.scope .cross{position:absolute;background:var(--line2)}
+.scope .cross.h{left:0;right:0;top:50%;height:1px} .scope .cross.v{top:0;bottom:0;left:50%;width:1px}
+.scope .sweep{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(255,176,0,.30),rgba(255,176,0,0) 70deg);animation:spin 4s linear infinite}
+.scope .blip{position:absolute;width:8px;height:8px;background:var(--green);border-radius:50%;box-shadow:0 0 10px var(--green);
+  top:32%;left:60%;animation:blip 4s linear infinite}
+.scope .lock{position:absolute;width:46px;height:46px;top:26%;left:54%}
+.scope .lock i{position:absolute;width:12px;height:12px;border:2px solid var(--red)}
+.scope .lock .a{top:0;left:0;border-right:none;border-bottom:none}
+.scope .lock .b{top:0;right:0;border-left:none;border-bottom:none}
+.scope .lock .c{bottom:0;left:0;border-right:none;border-top:none}
+.scope .lock .d{bottom:0;right:0;border-left:none;border-top:none}
+.scope .lock::after{content:"";position:absolute;inset:-8px;border:1px solid var(--red);border-radius:50%;opacity:.6;animation:ping 1.8s ease-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes ping{0%{transform:scale(.6);opacity:.8}100%{transform:scale(1.4);opacity:0}}
+@keyframes blip{0%,100%{opacity:.3}50%{opacity:1}}
+.tags{display:flex;flex-wrap:wrap;gap:0;margin-top:2rem;border:1px solid var(--line);width:fit-content}
+.tags span{font-family:var(--fm);font-size:.66rem;letter-spacing:.1em;color:var(--dim);padding:9px 16px;border-right:1px solid var(--line);text-transform:uppercase}
+.tags span:last-child{border-right:none}
+.tags span b{color:var(--amber);font-weight:400}
+
+/* ---- THREAT (two-col) ---- */
+.two{display:grid;grid-template-columns:1.05fr .95fr;gap:5vw;align-items:center;width:100%;max-width:1120px}
+@media(max-width:860px){.two{grid-template-columns:1fr;gap:2.5rem}}
+.specbox{border:1px solid var(--line2);background:var(--panel);padding:0}
+.specbox .hd{display:flex;justify-content:space-between;font-family:var(--fm);font-size:.64rem;letter-spacing:.14em;color:var(--amber);
+  padding:10px 14px;border-bottom:1px solid var(--line);text-transform:uppercase}
+.specbox .hd b{color:var(--red);font-weight:400}
+.specbox .bd{padding:26px 22px;display:flex;gap:22px;align-items:center}
+.specbox .glyph{color:var(--amber);flex-shrink:0}
+.specrows{width:100%;font-family:var(--fm);font-size:.74rem}
+.specrows div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line);color:var(--dim)}
+.specrows div b{color:var(--ink);font-weight:400}
+.specrows div:last-child{border:none}
+
+/* ---- bus / architecture stack ---- */
+.bus{width:100%;max-width:880px;display:flex;flex-direction:column;gap:0;border:1px solid var(--line2)}
+.lyr{display:grid;grid-template-columns:64px 38px 1fr auto;align-items:center;gap:16px;padding:13px 18px;border-bottom:1px solid var(--line);position:relative}
+.lyr:last-child{border-bottom:none}
+.lyr:hover{background:var(--panel2)}
+.lyr .lv{font-family:var(--fm);font-size:.95rem;color:var(--amber);letter-spacing:.05em}
+.lyr .gl{color:var(--amber)}
+.lyr.s-red .lv,.lyr.s-red .gl{color:var(--red)} .lyr.s-green .lv,.lyr.s-green .gl{color:var(--green)}
+.lyr .bd h3{color:var(--ink);font-size:1rem;margin-bottom:1px}
+.lyr .bd p{font-size:.78rem;color:var(--dim);line-height:1.4}
+.lyr .tg{font-family:var(--fm);font-size:.6rem;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;white-space:nowrap}
+
+/* ---- kill chain svg ---- */
+.kc{width:100%;max-width:960px}
+.kc svg{width:100%;height:auto}
+.kc .legend{display:flex;gap:26px;flex-wrap:wrap;margin-top:1.2rem;font-family:var(--fm);font-size:.68rem;color:var(--dim);letter-spacing:.06em}
+.kc .legend span{display:flex;align-items:center;gap:9px}
+.kc .legend i{width:18px;height:2px;display:inline-block}
+.flow{stroke-dasharray:9 7;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-32}}
+.beam{animation:flick .16s steps(2) infinite}
+@keyframes flick{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* ---- duo cards ---- */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:0;width:100%;max-width:980px;border:1px solid var(--line2)}
+@media(max-width:800px){.duo{grid-template-columns:1fr}}
+.duo .card{padding:28px 26px;border-right:1px solid var(--line)}
+.duo .card:last-child{border-right:none}
+@media(max-width:800px){.duo .card{border-right:none;border-bottom:1px solid var(--line)}}
+.duo .tag{font-family:var(--fm);font-size:.66rem;letter-spacing:.16em;color:var(--amber);text-transform:uppercase;display:flex;justify-content:space-between;margin-bottom:14px}
+.duo .tag b{color:var(--dim);font-weight:400}
+.duo h3{color:var(--ink);font-size:1.3rem;margin-bottom:14px}
+.duo ul{list-style:none}
+.duo li{font-size:.86rem;color:var(--ink);padding:7px 0 7px 20px;position:relative;font-family:var(--fc);font-weight:300;line-height:1.5}
+.duo li::before{content:"";position:absolute;left:0;top:14px;width:7px;height:7px;border:1px solid var(--amber)}
+.duo li b{color:var(--amber);font-weight:400}
+
+/* ---- readout cards (RL / vision / hardware) ---- */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:0;width:100%;max-width:1020px;border:1px solid var(--line2)}
+@media(max-width:840px){.cards{grid-template-columns:1fr}}
+.rc{padding:26px 22px;border-right:1px solid var(--line);position:relative}
+.rc:last-child{border-right:none}
+@media(max-width:840px){.rc{border-right:none;border-bottom:1px solid var(--line)}}
+.rc .top{display:flex;align-items:center;justify-content:space-between;color:var(--amber);margin-bottom:16px}
+.rc .top .n{font-family:var(--fm);font-size:.64rem;color:var(--dim);letter-spacing:.14em}
+.rc h3{color:var(--ink);margin-bottom:8px}
+.rc p{font-size:.82rem;color:var(--dim);line-height:1.6;font-family:var(--fc)}
+.rc .meta{margin-top:12px;font-family:var(--fm);font-size:.64rem;color:var(--amber);letter-spacing:.08em}
+
+/* ---- segmented gauge ---- */
+.gauges{width:100%;max-width:720px;margin-top:1.8rem;display:flex;flex-direction:column;gap:14px}
+.grow{display:grid;grid-template-columns:140px 1fr 54px;align-items:center;gap:16px}
+.grow .gl{font-family:var(--fc);font-size:.82rem;color:var(--ink);text-align:right}
+.seg{display:flex;gap:3px;height:18px}
+.seg i{flex:1;background:rgba(126,160,168,.12);transition:background .4s}
+.seg i.on{background:var(--amber);box-shadow:0 0 6px rgba(255,176,0,.4)}
+.grow.g-green .seg i.on{background:var(--green);box-shadow:0 0 6px rgba(56,224,138,.4)}
+.grow .gv{font-family:var(--fm);font-size:.78rem;color:var(--amber)}
+.grow.g-green .gv{color:var(--green)}
+
+/* ---- field test (gif feed) ---- */
+.field{display:grid;grid-template-columns:1.25fr .9fr;gap:34px;align-items:center;width:100%;max-width:1060px}
+@media(max-width:860px){.field{grid-template-columns:1fr}}
+.feedbox{border:1px solid var(--amber);background:#000;position:relative;padding:0}
+.feedbox .fh{display:flex;justify-content:space-between;font-family:var(--fm);font-size:.62rem;letter-spacing:.12em;color:var(--amber);padding:8px 12px;border-bottom:1px solid var(--line2);text-transform:uppercase}
+.feedbox .fh .rec{color:var(--red);display:flex;align-items:center;gap:6px}
+.feedbox .fh .rec::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--red);animation:blip 1.4s infinite}
+.feedbox img{display:block;width:100%;height:auto}
+.feedbox .corner{position:absolute;width:14px;height:14px;border:2px solid var(--amber);opacity:.8}
+.feedbox .corner.tl{top:30px;left:8px;border-right:none;border-bottom:none}
+.feedbox .corner.brr{bottom:8px;right:8px;border-left:none;border-top:none}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line2)}
+.metric{padding:16px 16px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.metric:nth-child(2n){border-right:none}.metric:nth-child(n+3){border-bottom:none}
+.metric .v{font-family:var(--fd);font-weight:700;font-size:1.8rem;color:var(--amber);line-height:1;text-shadow:var(--glow)}
+.metric .l{font-family:var(--fm);font-size:.6rem;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;margin-top:6px}
+
+/* ---- timeline ---- */
+.tl{width:100%;max-width:760px;position:relative;padding-left:30px}
+.tl::before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:1px;background:var(--line2)}
+.te{position:relative;padding:0 0 22px 26px}
+.te:last-child{padding-bottom:0}
+.te .dot{position:absolute;left:-25px;top:3px;width:11px;height:11px;border:1px solid var(--dim);background:var(--bg)}
+.te.done .dot{border-color:var(--green);background:var(--green);box-shadow:0 0 8px var(--green)}
+.te.now .dot{border-color:var(--amber);background:var(--amber);box-shadow:var(--glow)}
+.te .ph{font-family:var(--fm);font-size:.66rem;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+.te.done .ph{color:var(--green)} .te.now .ph{color:var(--amber)}
+.te h3{color:var(--ink);font-size:1rem;margin:2px 0}
+.te p{font-size:.78rem;color:var(--dim);font-family:var(--fc)}
+
+/* ---- chips / warning ---- */
+.chips{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line2);max-width:920px}
+.chips span{font-family:var(--fm);font-size:.7rem;letter-spacing:.04em;color:var(--ink);padding:11px 16px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-transform:uppercase}
+.chips.cn span{font-family:var(--fc);text-transform:none;letter-spacing:0;font-size:.78rem}
+.chips span b{color:var(--amber);font-weight:400}
+.warn{max-width:760px;border:1px solid var(--red);background:rgba(255,59,59,.06);padding:16px 20px;margin-bottom:1.6rem;
+  font-family:var(--fc);color:var(--ink);font-size:.92rem;display:flex;gap:14px;align-items:flex-start}
+.warn .ic{color:var(--red);flex-shrink:0;margin-top:1px} .warn b{color:var(--red)}
+
+/* ---- CTA ---- */
+.cta{text-align:center;max-width:680px}
+.cta h2{font-size:clamp(2.2rem,5.5vw,3.6rem);margin-bottom:1rem}
+.btns{display:flex;gap:0;justify-content:center;margin-top:2rem;border:1px solid var(--amber);width:fit-content;margin-left:auto;margin-right:auto}
+.btns a{font-family:var(--fm);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;padding:15px 28px;color:var(--amber);text-decoration:none;
+  border-right:1px solid var(--amber);display:flex;align-items:center;gap:10px;transition:.2s}
+.btns a:last-child{border-right:none}
+.btns a:hover{background:var(--amber);color:#000}
+.btns a:hover .ic{stroke:#000}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(18px)}
+.slide.active .rv{opacity:1;transform:none;transition:opacity .55s ease,transform .55s cubic-bezier(.2,1,.36,1)}
+.slide.active .rv.d1{transition-delay:.06s}.slide.active .rv.d2{transition-delay:.16s}
+.slide.active .rv.d3{transition-delay:.28s}.slide.active .rv.d4{transition-delay:.40s}.slide.active .rv.d5{transition-delay:.52s}
+
+@media(prefers-reduced-motion:reduce){.slides{transition:none}.sweep,.blip,.flow,.beam,.rec::before{animation:none!important}.rv{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<!-- ===== ICON SPRITE ===== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12V3"/><path d="M12 12l7 4"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="1"/><circle cx="12" cy="13.5" r="3.4"/><path d="M8 7l1.6-2.2h4.8L16 7"/></symbol>
+  <symbol id="i-laser" viewBox="0 0 24 24"><rect x="3" y="9" width="6" height="6"/><path d="M9 12h11"/><path d="M17 8.5l3.5 3.5-3.5 3.5"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1"/><rect x="10" y="10" width="4" height="4"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/><circle cx="12" cy="12" r="1.6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.5l7.5 3.2v5.1c0 5.3-3.7 8.5-7.5 9.7-3.8-1.2-7.5-4.4-7.5-9.7V5.7z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="9" r="2.2"/><circle cx="11.5" cy="18" r="2.2"/><path d="M7 6.7l9.8 1.8M17.4 10.7l-5 5.6M9.6 16.6L6 8.2"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12h2.5l2-7 3 14 3-11 2 6 1.5-2H22"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><path d="M9 9h6v6H9z"/><path d="M9 2.5v2.5M15 2.5v2.5M9 19v2.5M15 19v2.5M2.5 9H5M2.5 15H5M19 9h2.5M19 15h2.5"/></symbol>
+  <symbol id="i-mosquito" viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="1.7" ry="4.2"/><path d="M12 9c-1 0-7-2-9 1.5M12 9c1 0 7-2 9 1.5"/><path d="M12 4.8V8.8"/><path d="M11 17l-4 3.5M13 17l4 3.5M10.4 14.5l-5 2.5M13.6 14.5l5 2.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3L2 20h20z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="17" cy="9" r="2.4"/><path d="M6 8.4v7.2M6 15.6c0-4 11-2 11-6.6"/></symbol>
+</defs></svg>
+
+<div class="deck" id="deck">
+<div class="pbar" id="pbar"></div>
+<div class="rail" id="rail"></div>
+<div class="counter" id="counter">01 <small>/ 12</small></div>
+<div class="hint">↑ ↓ · WHEEL · SPACE</div>
+
+<div class="slides" id="slidesEl">
+
+  <!-- 01 TITLE -->
+  <section class="slide" data-sector="01" data-name="SYSTEM BOOT" data-status="STATUS: <b>NOMINAL</b>">
+    <div class="grid-bg"></div>
+    <div class="content">
+      <div class="title-wrap">
+        <div>
+          <div class="desig rv d1">DISTRIBUTED&nbsp; LASER&nbsp; INTERDICTION&nbsp; SYSTEM</div>
+          <div class="sysname rv d2">MSQ<em>·</em>KILLER</div>
+          <div class="subname cn rv d3">多节点传感器组网,识别 → 三维定位 → 激光打击。<br>数据链协同实现「A 导 B 导 C 射击」。</div>
+          <div class="tags rv d4">
+            <span>数据链 <b>DATA-LINK</b></span><span>强化学习 <b>RL</b></span><span>视觉识别 <b>VISION</b></span><span><b>&lt;5mW</b> 安全激光</span>
+          </div>
+          <div class="boot mono rv d5" id="bootlog"></div>
+        </div>
+        <div class="rv d3">
+          <div class="scope">
+            <div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div>
+            <div class="cross h"></div><div class="cross v"></div>
+            <div class="sweep"></div>
+            <div class="blip"></div>
+            <div class="lock"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 THREAT -->
+  <section class="slide" data-sector="02" data-name="THREAT ASSESSMENT" data-status="THREAT: <b style='color:var(--red)'>ELEVATED</b>">
+    <div class="grid-bg"></div><div class="feed" style="background-image:url('assets/img/circuit.jpg')"></div>
+    <div class="content">
+      <div class="two">
+        <div>
+          <div class="kicker rv d1">THREAT // 任务简报</div>
+          <h2 class="rv d2">蚊子,地球上<br><span class="amber">最致命的猎手</span></h2>
+          <p class="lead cn rv d3" style="margin-top:1.1rem">每年因蚊媒疾病死亡的人数超过任何其他动物。电蚊拍靠运气、灭蚊灯靠诱捕、喷雾靠化学 —— 全是被动、低效、有副作用的手段。</p>
+          <p class="lead cn rv d4" style="margin-top:.9rem">本系统改为<span class="amber">主动猎杀</span>:多传感节点组网,实时发现、识别、三维定位飞虫,再由激光节点精准打击。</p>
+        </div>
+        <div class="specbox rv d3">
+          <div class="hd"><span>TARGET PROFILE</span><b>● ACQUIRED</b></div>
+          <div class="bd">
+            <svg class="ic glyph" style="width:64px;height:64px"><use href="#i-mosquito"/></svg>
+            <div class="specrows">
+              <div><span>CLASS</span><b>蚊 / 蝇 / 蟑</b></div>
+              <div><span>SPECIES</span><b>Aedes · Culex</b></div>
+              <div><span>WINGBEAT</span><b>400–600 Hz</b></div>
+              <div><span>SPEED</span><b>0.3–1.5 m/s</b></div>
+              <div><span>ENGAGE</span><b class="red">LASER</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 ARCHITECTURE -->
+  <section class="slide" data-sector="03" data-name="SYSTEM ARCHITECTURE" data-status="LAYERS: <b>6</b>">
+    <div class="grid-bg"></div>
+    <div class="content" style="display:flex;flex-direction:column;align-items:center">
+      <div style="text-align:center;margin-bottom:1.8rem" class="rv d1"><div class="kicker" style="justify-content:center">ARCHITECTURE // 六层架构</div><h2>垂直分层 · 自下而上</h2></div>
+      <div class="bus">
+        <div class="lyr s-green rv d1"><span class="lv">L6</span><svg class="ic gl"><use href="#i-radar"/></svg><div class="bd"><h3 class="cn">可视化 / 遥测</h3><p class="cn">数据链大屏:轨迹、handoff 连线、命中计数、节点角色</p></div><span class="tg">DASHBOARD</span></div>
+        <div class="lyr s-red rv d2"><span class="lv">L5</span><svg class="ic gl"><use href="#i-shield"/></svg><div class="bd"><h3 class="cn">安全层</h3><p class="cn">人/宠物检测、禁射区 geofence、开火前安全检查、联锁</p></div><span class="tg">SAFETY</span></div>
+        <div class="lyr rv d2"><span class="lv">L4</span><svg class="ic gl"><use href="#i-cpu"/></svg><div class="bd"><h3 class="cn">决策层 · 强化学习</h3><p class="cn">多目标↔多节点分配、A导B导C handoff、开火时机</p></div><span class="tg">RL · CORE</span></div>
+        <div class="lyr rv d3"><span class="lv">L3</span><svg class="ic gl"><use href="#i-link"/></svg><div class="bd"><h3 class="cn">数据链 / 融合</h3><p class="cn">多传感器多目标跟踪、全局 3D 航迹、cue / handoff 总线</p></div><span class="tg">DATA-LINK</span></div>
+        <div class="lyr rv d4"><span class="lv">L2</span><svg class="ic gl"><use href="#i-target"/></svg><div class="bd"><h3 class="cn">感知 / 识别</h3><p class="cn">YOLO 检测 + 分类(蚊/蝇/蟑)、翅频识别、2D 跟踪</p></div><span class="tg">VISION</span></div>
+        <div class="lyr rv d5"><span class="lv">L1</span><svg class="ic gl"><use href="#i-camera"/></svg><div class="bd"><h3 class="cn">传感 / 执行</h3><p class="cn">相机 / 雷达 / 红外节点 + 云台 / 振镜 + &lt;5mW 激光</p></div><span class="tg">SENSORS</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 KILL CHAIN -->
+  <section class="slide" data-sector="04" data-name="KILL CHAIN // A→B→C" data-status="LINK: <b>ACTIVE</b>">
+    <div class="grid-bg"></div><div class="feed" style="background-image:url('assets/img/server.jpg')"></div>
+    <div class="content" style="display:flex;flex-direction:column;align-items:center">
+      <div style="text-align:center;margin-bottom:1.4rem" class="rv d1"><div class="kicker" style="justify-content:center">KILL CHAIN // 数据链核心</div><h2><span class="amber">A 导 B 导 C 射击</span></h2><p class="sub cn">节点角色动态分配 —— 同一硬件可在不同时刻当 A / B / C,由 L4 强化学习决定</p></div>
+      <div class="kc rv d2">
+        <svg viewBox="0 0 960 360" xmlns="http://www.w3.org/2000/svg">
+          <line class="flow" x1="175" y1="120" x2="445" y2="92" stroke="#FFB000" stroke-width="2"/>
+          <line class="flow" x1="495" y1="98" x2="735" y2="168" stroke="#38E08A" stroke-width="2" style="animation-delay:.3s"/>
+          <line class="beam" x1="755" y1="195" x2="510" y2="298" stroke="#FF3B3B" stroke-width="2"/>
+          <circle r="4" fill="#FFB000"><animateMotion dur="1.2s" repeatCount="indefinite" path="M175,120 L445,92"/></circle>
+          <circle r="4" fill="#38E08A"><animateMotion dur="1.2s" begin=".3s" repeatCount="indefinite" path="M495,98 L735,168"/></circle>
+          <!-- A -->
+          <rect x="95" y="85" width="80" height="70" fill="none" stroke="#FFB000" stroke-width="1.5"/>
+          <text x="135" y="118" text-anchor="middle" fill="#FFB000" font-family="Saira" font-weight="800" font-size="26">A</text>
+          <text x="135" y="136" text-anchor="middle" fill="#D6E0E2" font-family="Share Tech Mono" font-size="8.5">SURVEIL</text>
+          <text x="135" y="172" text-anchor="middle" fill="#7E8A8F" font-family="Share Tech Mono" font-size="8.5">监视 · 发现+粗航迹</text>
+          <!-- B -->
+          <rect x="420" y="60" width="80" height="70" fill="none" stroke="#FFB000" stroke-width="1.5"/>
+          <text x="460" y="93" text-anchor="middle" fill="#FFB000" font-family="Saira" font-weight="800" font-size="26">B</text>
+          <text x="460" y="111" text-anchor="middle" fill="#D6E0E2" font-family="Share Tech Mono" font-size="8.5">ACQUIRE</text>
+          <text x="460" y="147" text-anchor="middle" fill="#7E8A8F" font-family="Share Tech Mono" font-size="8.5">捕获 · 高帧精跟</text>
+          <!-- C -->
+          <rect x="710" y="160" width="80" height="70" fill="none" stroke="#FF3B3B" stroke-width="1.5"/>
+          <text x="750" y="193" text-anchor="middle" fill="#FF3B3B" font-family="Saira" font-weight="800" font-size="26">C</text>
+          <text x="750" y="211" text-anchor="middle" fill="#D6E0E2" font-family="Share Tech Mono" font-size="8.5">FIRE</text>
+          <text x="750" y="247" text-anchor="middle" fill="#7E8A8F" font-family="Share Tech Mono" font-size="8.5">发射 · 提前量开火</text>
+          <!-- target -->
+          <g transform="translate(510 298)"><circle r="22" fill="none" stroke="#FF3B3B" stroke-width="1" stroke-dasharray="5 5"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="6s" repeatCount="indefinite"/></circle>
+          <path d="M0-9 C-5-9 -16-13 -20-9 M0-9 C5-9 16-13 20-9 M0-13V-5 M-3 7l-8 6 M3 7l8 6" fill="none" stroke="#FF3B3B" stroke-width="1.3"/><ellipse cx="0" cy="0" rx="3" ry="7" fill="none" stroke="#FF3B3B" stroke-width="1.3"/></g>
+        </svg>
+        <div class="legend rv d3">
+          <span><i style="background:#FFB000"></i>CUE · A→B 航迹预测</span>
+          <span><i style="background:#38E08A"></i>HANDOFF · B→C 精航迹</span>
+          <span><i style="background:#FF3B3B"></i>ENGAGE · C 激光打击</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 SIMULATION -->
+  <section class="slide" data-sector="05" data-name="SIMULATION ENVIRONMENT" data-status="MODE: <b>SIM-FIRST</b>">
+    <div class="grid-bg"></div>
+    <div class="content" style="display:flex;flex-direction:column;align-items:center">
+      <div style="text-align:center;margin-bottom:1.6rem" class="rv d1"><div class="kicker" style="justify-content:center">DIGITAL TWIN // 双层仿真</div><h2>两种保真度 · 两种用途</h2><p class="sub cn">仿真优先:先在虚拟世界跑通数据链+RL+识别,再迁移硬件</p></div>
+      <div class="duo">
+        <div class="card rv d2"><div class="tag">TIER 1<b>numpy · 几千 step/s</b></div><h3 class="cn">抽象快仿真</h3><ul class="cn">
+          <li>点质量昆虫 + 真实飞行模型(蚊/蝇/蟑)</li><li>传感器数学模型:针孔投影、三角定位、雷达多普勒</li><li>专门用来 <b>训练 RL 调度</b></li><li>封装为 Gymnasium / PettingZoo 环境</li></ul></div>
+        <div class="card rv d3"><div class="tag">TIER 2<b>Webots · 数字孪生</b></div><h3 class="cn">真实感数字孪生</h3><ul class="cn">
+          <li>3D 蚊/蝇/蟑模型 + 多相机 + 红外 + 模拟雷达</li><li>域随机化合成数据集 —— <b>训练识别</b></li><li>端到端闭环验证(识别→数据链→指示)</li><li>RL 看 3D 航迹而非像素,天然 sim-to-real</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 RL -->
+  <section class="slide" data-sector="06" data-name="FIRE CONTROL AI" data-status="POLICY: <b>PPO/QMIX</b>">
+    <div class="grid-bg"></div><div class="feed" style="background-image:url('assets/img/chip_ai.jpg')"></div>
+    <div class="content" style="display:flex;flex-direction:column;align-items:center">
+      <div style="text-align:center;margin-bottom:1.4rem" class="rv d1"><div class="kicker" style="justify-content:center">REINFORCEMENT LEARNING // 强化学习</div><h2 class="amber">学会「谁跟谁 · 何时交接 · 何时开火」</h2></div>
+      <div class="cards rv d2">
+        <div class="rc"><div class="top"><svg class="ic lg"><use href="#i-cpu"/></svg><span class="n">STATE</span></div><h3 class="cn">状态</h3><p class="cn">全局航迹集 + 各节点状态(角色、朝向、slew 余量、激光冷却)</p><div class="meta">PettingZoo · MARL</div></div>
+        <div class="rc"><div class="top"><svg class="ic lg"><use href="#i-target"/></svg><span class="n">ACTION</span></div><h3 class="cn">动作</h3><p class="cn">目标↔节点分配、何时 handoff、何时 commit 开火(含提前量)</p><div class="meta">PPO · QMIX</div></div>
+        <div class="rc"><div class="top"><svg class="ic lg"><use href="#i-shield"/></svg><span class="n">REWARD</span></div><h3 class="cn">奖励</h3><p class="cn">命中 + · 漏失/超时 − · 能耗/slew − · 安全违规 大负</p><div class="meta">curriculum learning</div></div>
+      </div>
+      <div class="gauges rv d3">
+        <div style="font-family:var(--fm);font-size:.66rem;color:var(--amber);letter-spacing:.14em;margin-bottom:2px">RL 策略 vs 匈牙利基线 // OBJECTIVE: OUTPERFORM</div>
+        <div class="grow"><span class="gl cn">命中率 ↑</span><div class="seg" data-on="12" data-total="14"></div><span class="gv">+</span></div>
+        <div class="grow g-green"><span class="gl cn">击杀时延 ↓</span><div class="seg" data-on="9" data-total="14"></div><span class="gv">−</span></div>
+        <div class="grow"><span class="gl cn">多目标吞吐 ↑</span><div class="seg" data-on="11" data-total="14"></div><span class="gv">+</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 VISION -->
+  <section class="slide" data-sector="07" data-name="TARGET RECOGNITION" data-status="DETECTOR: <b>YOLOv11</b>">
+    <div class="grid-bg"></div><div class="feed" style="background-image:url('assets/img/matrix.jpg')"></div>
+    <div class="content" style="display:flex;flex-direction:column;align-items:center">
+      <div style="text-align:center;margin-bottom:1.4rem" class="rv d1"><div class="kicker" style="justify-content:center">RECOGNITION // 昆虫识别</div><h2 class="green">看得见,才打得准</h2></div>
+      <div class="cards rv d2">
+        <div class="rc"><div class="top"><svg class="ic lg"><use href="#i-target"/></svg><span class="n">DETECT</span></div><h3 class="cn">YOLOv11 检测</h3><p class="cn">小目标检测 + 分类:蚊 / 蝇 / 蟑。边缘可跑,合成集训练</p><div class="meta">Ultralytics</div></div>
+        <div class="rc"><div class="top"><svg class="ic lg"><use href="#i-wave"/></svg><span class="n">CLASSIFY</span></div><h3 class="cn">翅频识别</h3><p class="cn">高帧 ROI + FFT 提取翅膀振动频率区分种类(Photonic Fence 同款)</p><div class="meta">~400–600 Hz</div></div>
+        <div class="rc"><div class="top"><svg class="ic lg"><use href="#i-chip"/></svg><span class="n">TRANSFER</span></div><h3 class="cn">域随机化</h3><p class="cn">光照/背景/姿态/运动模糊随机化,合成数据 → 真实迁移</p><div class="meta">domain randomization</div></div>
+      </div>
+      <p class="cn rv d3" style="margin-top:1.6rem;color:var(--dim);max-width:760px;text-align:center;font-size:.88rem">检测节点把噪声像素变成 3D 航迹喂给数据链 —— 控制器<span class="green">永不偷看真值</span>,只用自己的相机标定,保证 sim-to-real 信息边界一致。</p>
+    </div>
+  </section>
+
+  <!-- 08 FIELD TEST -->
+  <section class="slide" data-sector="08" data-name="FIELD TEST // M0" data-status="RESULT: <b>PASS</b>">
+    <div class="grid-bg"></div>
+    <div class="content" style="display:flex;flex-direction:column;align-items:center">
+      <div style="text-align:center;margin-bottom:1.4rem" class="rv d1"><div class="kicker" style="justify-content:center">M0 SHIPPED // 已交付实测</div><h2>仿真骨架已跑通 · <span class="amber">真实录屏</span></h2></div>
+      <div class="field">
+        <div class="feedbox rv d2">
+          <div class="fh"><span>SENSOR FEED · SIM-01</span><span class="rec">REC</span></div>
+          <span class="corner tl"></span><span class="corner brr"></span>
+          <img src="assets/demo.gif" alt="msqkiller M0 三维仿真录屏">
+        </div>
+        <div class="rv d3">
+          <div class="metrics">
+            <div class="metric"><div class="v" data-target="100" data-suffix="%">0</div><div class="l">HIT RATE · 5 SEEDS</div></div>
+            <div class="metric"><div class="v" data-target="0.85" data-suffix="s">0</div><div class="l">AVG TIME-TO-KILL</div></div>
+            <div class="metric"><div class="v" data-target="1500" data-suffix="+">0</div><div class="l">STEPS / SEC</div></div>
+            <div class="metric"><div class="v" data-target="18" data-suffix="">0</div><div class="l">UNIT TESTS PASS</div></div>
+          </div>
+          <p class="cn" style="margin-top:14px;color:var(--dim);font-size:.84rem;line-height:1.6">三角定位 → 卡尔曼跟踪 → 提前量瞄准 → 命中判定。这是后续<span class="amber">强化学习要打败的基准线</span>。</p>
+          <a href="render/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:9px;margin-top:14px;font-family:var(--fm);font-size:.74rem;letter-spacing:.1em;color:var(--amber);text-decoration:none;border:1px solid var(--amber);padding:10px 18px"><svg class="ic" style="width:17px;height:17px"><use href="#i-target"/></svg>▶ 打开 WebGL 实时 3D 交战</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 09 ROADMAP -->
+  <section class="slide" data-sector="09" data-name="MISSION ROADMAP" data-status="PHASE: <b>M0 ✓</b>">
+    <div class="grid-bg"></div>
+    <div class="content" style="display:flex;flex-direction:column;align-items:center">
+      <div style="text-align:center;margin-bottom:1.8rem" class="rv d1"><div class="kicker" style="justify-content:center">ROADMAP // 路线图</div><h2>六个里程碑</h2></div>
+      <div class="tl">
+        <div class="te done rv d1"><span class="dot"></span><div class="ph">M0 ✓ COMPLETE</div><h3 class="cn">抽象仿真 + 贪心基线</h3><p class="cn">world / insects / sensors / 三角定位 / 卡尔曼 / 命中</p></div>
+        <div class="te now rv d2"><span class="dot"></span><div class="ph">M1 · NEXT</div><h3 class="cn">数据链融合</h3><p class="cn">Stone Soup 多传感器融合 + 总线 + A→B→C handoff</p></div>
+        <div class="te rv d2"><span class="dot"></span><div class="ph">M2 ★ CORE</div><h3 class="cn">强化学习调度</h3><p class="cn">PettingZoo + PPO/QMIX,打败基线(核心创新)</p></div>
+        <div class="te rv d3"><span class="dot"></span><div class="ph">M3</div><h3 class="cn">识别数字孪生</h3><p class="cn">Webots + YOLOv11 + 翅频分类</p></div>
+        <div class="te rv d4"><span class="dot"></span><div class="ph">M4</div><h3 class="cn">安全 + 大屏</h3><p class="cn">人/宠物禁射联锁 + 数据链遥测</p></div>
+        <div class="te rv d5"><span class="dot"></span><div class="ph">M5</div><h3 class="cn">硬件 bring-up</h3><p class="cn">Jetson + ESP32 云台 + 激光笔,sim-to-real</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 SAFETY -->
+  <section class="slide" data-sector="10" data-name="SAFETY INTERLOCK" data-status="LASER: <b style='color:var(--green)'>&lt;5mW</b>">
+    <div class="grid-bg"></div>
+    <div class="content" style="display:flex;flex-direction:column;align-items:center">
+      <div style="text-align:center;margin-bottom:1.4rem" class="rv d1"><div class="kicker red" style="justify-content:center;color:var(--red)">SAFETY FIRST // 安全第一</div><h2 class="red">只「指」不「杀」</h2></div>
+      <div class="warn cn rv d2"><svg class="ic"><use href="#i-alert"/></svg><div><b>本项目仅使用 &lt;5mW 可见激光笔</b> —— 演示识别/定位/数据链/调度,不做真实灭杀。真实灭杀激光有致盲/火灾风险,超出本期范围。</div></div>
+      <div class="chips cn rv d3">
+        <span><b>&lt;5mW</b> 可见激光,只指不杀</span><span>人/宠物在视场内一律不开火</span><span>geofence 限定开火空域</span>
+        <span>开火前安全检查(Photonic Fence 同款)</span><span>不指向人眼高度</span><span>上电自检 · 急停</span><span>预留高功率/联锁接口,本期不接</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 HARDWARE -->
+  <section class="slide" data-sector="11" data-name="HARDWARE LOADOUT" data-status="NODES: <b>EDGE</b>">
+    <div class="grid-bg"></div><div class="feed" style="background-image:url('assets/img/neon_grid.jpg')"></div>
+    <div class="content" style="display:flex;flex-direction:column;align-items:center">
+      <div style="text-align:center;margin-bottom:1.4rem" class="rv d1"><div class="kicker" style="justify-content:center">HARDWARE & STACK // 软硬件</div><h2>从仿真到真机</h2></div>
+      <div class="cards rv d2">
+        <div class="rc"><div class="top"><svg class="ic lg"><use href="#i-cpu"/></svg><span class="n">BRAIN</span></div><h3 class="cn">大脑</h3><p class="cn">开发训练:Win11 + RTX GPU。边缘:Jetson Orin Nano 跑识别+融合+RL 推理</p><div class="meta">Jetson Orin Nano 8GB</div></div>
+        <div class="rc"><div class="top"><svg class="ic lg"><use href="#i-radar"/></svg><span class="n">SENSE</span></div><h3 class="cn">传感节点</h3><p class="cn">USB/CSI 相机 + 可选 TI 毫米波雷达 + 红外,多相机三角定位</p><div class="meta">IWR6843 · CSI cam</div></div>
+        <div class="rc"><div class="top"><svg class="ic lg"><use href="#i-laser"/></svg><span class="n">FIRE</span></div><h3 class="cn">发射节点</h3><p class="cn">ESP32 驱动 2 轴舵机/振镜云台 + &lt;5mW 激光笔,WiFi/串口受控</p><div class="meta">ESP32 · servo/galvo</div></div>
+      </div>
+      <div class="chips rv d3" style="margin-top:1.4rem">
+        <span>Python</span><span>Gymnasium</span><span>PettingZoo</span><span>Stable-Baselines3</span><span>Stone Soup</span><span>Ultralytics YOLO</span><span>Webots</span><span>ROS 2 / ZeroMQ</span><span>NumPy · SciPy</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12 CTA -->
+  <section class="slide" data-sector="12" data-name="SYSTEM READY" data-status="STATUS: <b>ARMED</b>">
+    <div class="grid-bg"></div>
+    <div class="content" style="display:flex;justify-content:center">
+      <div class="cta">
+        <div class="kicker rv d1" style="justify-content:center">END OF BRIEFING</div>
+        <h2 class="rv d2">SYSTEM <span class="amber">READY</span></h2>
+        <p class="cn rv d3" style="color:var(--dim);margin-top:1rem;font-size:1.02rem;line-height:1.8">数据链 + 强化学习 + 识别,把打蚊子做成一套会自己变聪明的系统。<br>M0 已开跑,下一步 M1 数据链融合。</p>
+        <div class="btns rv d4">
+          <a href="render/" target="_blank" rel="noopener"><svg class="ic" style="width:18px;height:18px"><use href="#i-target"/></svg>LIVE 3D 交战</a>
+          <a href="https://github.com/SuperGokou/msqkiller_bot.git" target="_blank" rel="noopener"><svg class="ic" style="width:18px;height:18px"><use href="#i-git"/></svg>GITHUB REPO</a>
+        </div>
+        <div class="rv d5 mono" style="margin-top:2rem;font-size:.66rem;color:var(--dim);letter-spacing:.12em">github.com/SuperGokou/msqkiller_bot</div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</div>
+
+<script>
+(function(){
+  const slides=[...document.querySelectorAll('.slide')];
+  const total=slides.length; let cur=0;
+  const el=document.getElementById('slidesEl'), counter=document.getElementById('counter'),
+        rail=document.getElementById('rail'), pbar=document.getElementById('pbar');
+
+  // inject HUD frame chrome per slide
+  slides.forEach(s=>{
+    const f=document.createElement('div'); f.className='frame';
+    f.innerHTML='<span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br brr"></span>'+
+      '<div class="hud-top"><span class="l">SECTOR '+s.dataset.sector+' // '+s.dataset.name+'</span><span class="r" data-status="'+s.dataset.status.replace(/"/g,'&quot;')+'"></span></div>'+
+      '<div class="hud-bot"><span class="ruler"></span><span class="sysid">MSQ-KILLER · DLIS</span></div>';
+    s.appendChild(f);
+    const wm=document.createElement('div'); wm.className='watermark'; wm.textContent=s.dataset.sector; s.appendChild(wm);
+    const lr=document.createElement('div'); lr.className='lrail'; lr.textContent='FIRE CONTROL · '+s.dataset.sector+'/'+String(total).padStart(2,'0'); s.appendChild(lr);
+  });
+
+  // build segmented gauges
+  document.querySelectorAll('.seg').forEach(g=>{ const t=+g.dataset.total; for(let i=0;i<t;i++){ const b=document.createElement('i'); g.appendChild(b);} });
+
+  // rail dots
+  for(let i=0;i<total;i++){ const b=document.createElement('b'); if(i===0)b.className='on'; b.onclick=()=>go(i); rail.appendChild(b); }
+  const dots=[...rail.children];
+
+  function go(i){ if(i<0||i>=total)return; cur=i; render(); }
+  function next(){go(cur+1);} function prev(){go(cur-1);}
+  function render(){
+    el.style.transform='translateY(-'+cur*100+'vh)';
+    counter.innerHTML=String(cur+1).padStart(2,'0')+' <small>/ '+String(total).padStart(2,'0')+'</small>';
+    pbar.style.width=((cur+1)/total*100)+'%';
+    dots.forEach((d,i)=>d.classList.toggle('on',i===cur));
+    slides.forEach((s,i)=>s.classList.toggle('active',i===cur));
+    onEnter(cur);
+  }
+
+  function typeOut(node){ const full=node.dataset.status||''; node.innerHTML=''; let i=0;
+    // strip tags for typing then restore: simple approach -> type plain text, then set html
+    const tmp=document.createElement('div'); tmp.innerHTML=full; const plain=tmp.textContent;
+    const t=setInterval(()=>{ node.textContent=plain.slice(0,++i); if(i>=plain.length){clearInterval(t); node.innerHTML=full;} },22);
+  }
+  function fillSeg(s){ const on=+s.dataset.on, kids=[...s.children]; kids.forEach((k,i)=>setTimeout(()=>k.classList.toggle('on',i<on), i*45)); }
+  function clearSeg(s){ [...s.children].forEach(k=>k.classList.remove('on')); }
+  function animNum(node){ const tgt=parseFloat(node.dataset.target), sfx=node.dataset.suffix||'', isF=tgt%1!==0, dur=1100, st=performance.now();
+    (function tick(now){ const p=Math.min((now-st)/dur,1), e=1-Math.pow(1-p,3), v=e*tgt;
+      node.textContent=(isF?v.toFixed(2):Math.floor(v))+sfx; if(p<1)requestAnimationFrame(tick); else node.textContent=(isF?tgt.toFixed(2):tgt)+sfx; })(st);
+  }
+
+  function onEnter(i){
+    const s=slides[i];
+    const st=s.querySelector('.hud-top .r'); if(st) typeOut(st);
+    // gauges only on their slide
+    document.querySelectorAll('.seg').forEach(clearSeg);
+    s.querySelectorAll('.seg').forEach(fillSeg);
+    // counters
+    document.querySelectorAll('.metric .v').forEach(n=>n.textContent='0');
+    s.querySelectorAll('.metric .v').forEach((n,k)=>setTimeout(()=>animNum(n),120+k*120));
+  }
+
+  // boot log on title
+  (function(){ const log=document.getElementById('bootlog'); if(!log)return;
+    const lines=['> init sensors .......... <span>OK</span>','> calibrate cameras ..... <span>OK</span>','> data-link uplink ...... <span>OK</span>','> RL policy loaded ...... <span>OK</span>','> laser interlock ....... <span>ARMED</span>'];
+    let i=0; (function add(){ if(i>=lines.length)return; log.innerHTML+=(i?'<br>':'')+lines[i++]; setTimeout(add,420); })();
+  })();
+
+  // input
+  document.addEventListener('keydown',e=>{ if(['ArrowDown','ArrowRight',' ','PageDown'].includes(e.key)){e.preventDefault();next();}
+    else if(['ArrowUp','ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();prev();}
+    else if(e.key==='Home'){e.preventDefault();go(0);} else if(e.key==='End'){e.preventDefault();go(total-1);} });
+  let ty=0; document.addEventListener('touchstart',e=>ty=e.touches[0].clientY,{passive:true});
+  document.addEventListener('touchend',e=>{const d=ty-e.changedTouches[0].clientY; if(Math.abs(d)>50)d>0?next():prev();});
+  let lock=false; document.addEventListener('wheel',e=>{ if(lock)return; lock=true; e.deltaY>0?next():prev(); setTimeout(()=>lock=false,780);},{passive:true});
+
+  render();
+})();
+</script>
+</body>
+</html>

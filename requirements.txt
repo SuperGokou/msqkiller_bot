@@ -1,0 +1,19 @@
+# Core (M0 — abstract simulation + greedy baseline)
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.7
+pyyaml>=6.0
+
+# Dev
+pytest>=7.0
+
+# Optional — env follows the Gymnasium API but does not hard-require it.
+# Install to plug into RL training (M2):
+#   gymnasium>=0.29
+#   pettingzoo>=1.24
+#   stable-baselines3>=2.0
+
+# Later milestones (not needed for M0):
+#   ultralytics      # YOLOv11 detector (M3)
+#   stonesoup        # multi-target tracking / data-link fusion (M1)
+#   pyzmq            # data-link bus (M1)

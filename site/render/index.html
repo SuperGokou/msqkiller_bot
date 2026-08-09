@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MSQ-KILLER // LIVE 3D ENGAGEMENT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;600;700;800&family=Share+Tech+Mono&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#07090C;--amber:#FFB000;--green:#38E08A;--red:#FF3B3B;--dim:#7E8A8F;--ink:#D6E0E2;
+        --line:rgba(126,160,168,.18);--fm:'Share Tech Mono',monospace;--fd:'Saira',sans-serif;--fc:'Noto Sans SC',sans-serif;}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--fd)}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  /* HUD */
+  .hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+  .br{position:absolute;width:26px;height:26px;border:2px solid var(--amber);opacity:.7}
+  .br.tl{top:22px;left:22px;border-right:none;border-bottom:none}.br.tr{top:22px;right:22px;border-left:none;border-bottom:none}
+  .br.bl{bottom:22px;left:22px;border-right:none;border-top:none}.br.brr{bottom:22px;right:22px;border-left:none;border-top:none}
+  .top{position:absolute;top:28px;left:54px;right:54px;display:flex;justify-content:space-between;font-family:var(--fm);font-size:.7rem;letter-spacing:.18em;color:var(--amber);text-transform:uppercase}
+  .top .r{color:var(--dim)}.top .r b{color:var(--green);font-weight:400}
+  .tele{position:absolute;top:64px;left:54px;display:flex;gap:0;border:1px solid var(--line);background:rgba(7,9,12,.7)}
+  .tele div{padding:9px 16px;border-right:1px solid var(--line);font-family:var(--fm);font-size:.66rem;color:var(--dim);letter-spacing:.08em}
+  .tele div:last-child{border-right:none}.tele b{display:block;color:var(--amber);font-size:1.2rem;font-weight:400;margin-top:2px;text-shadow:0 0 8px rgba(255,176,0,.35)}
+  .tele .k b{color:var(--red)}.tele .lk b{color:var(--green)}
+  .legend{position:absolute;bottom:30px;left:54px;display:flex;flex-direction:column;gap:5px;font-family:var(--fm);font-size:.64rem;color:var(--dim);letter-spacing:.05em}
+  .legend span{display:flex;align-items:center;gap:9px}.legend i{width:14px;height:14px;display:inline-block;border:1px solid}
+  .title{position:absolute;top:64px;right:54px;text-align:right}
+  .title h1{font-family:var(--fd);font-weight:800;font-size:1.5rem;letter-spacing:-.01em;color:var(--ink)}
+  .title h1 em{font-style:normal;color:var(--amber);text-shadow:0 0 10px rgba(255,176,0,.4)}
+  .title p{font-family:var(--fc);font-size:.72rem;color:var(--dim);margin-top:3px}
+  /* controls */
+  .ctrl{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:0;border:1px solid var(--amber);background:rgba(7,9,12,.85);pointer-events:auto}
+  .ctrl button,.ctrl .spd{font-family:var(--fm);font-size:.72rem;letter-spacing:.08em;color:var(--amber);background:none;border:none;border-right:1px solid var(--line);padding:11px 18px;cursor:pointer;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+  .ctrl button:last-child{border-right:none}.ctrl button:hover{background:var(--amber);color:#000}
+  .ctrl .spd{cursor:default;color:var(--dim)}.ctrl .spd input{vertical-align:middle;margin-left:8px;accent-color:var(--amber)}
+  .ctrl .bar{position:absolute;left:0;bottom:-1px;height:2px;background:var(--amber);box-shadow:0 0 8px var(--amber);width:0}
+  .hint{position:fixed;right:26px;bottom:30px;z-index:20;font-family:var(--fm);font-size:.6rem;color:var(--dim);letter-spacing:.1em;pointer-events:none}
+  .back{position:fixed;top:26px;right:54px;z-index:30;display:none}
+  #loader{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:var(--bg);font-family:var(--fm);color:var(--amber);letter-spacing:.2em;font-size:.8rem}
+  #loader.hide{opacity:0;pointer-events:none;transition:opacity .6s}
+  .scan{position:fixed;inset:0;z-index:9;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.13) 3px 4px);mix-blend-mode:multiply}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="scan"></div>
+<div id="loader">BUILDING ENGAGEMENT SCENE&nbsp;<span id="ldot">…</span></div>
+
+<div class="hud">
+  <span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br brr"></span>
+  <div class="top"><span>SECTOR R3 // LIVE 3D ENGAGEMENT</span><span class="r" id="status">LINK: <b>ACTIVE</b></span></div>
+  <div class="tele">
+    <div>T+<b id="tT">0.0</b></div>
+    <div>LIVE<b id="tLive">0</b></div>
+    <div class="k">KILLS<b id="tKills">0</b></div>
+    <div class="lk">LOCKS<b id="tLocks">0</b></div>
+  </div>
+  <div class="title"><h1>MSQ<em>·</em>KILLER</h1><p class="cn">摄像头 + 雷达融合 · 最近激光击杀 · 真实蚊群</p></div>
+  <div class="legend">
+    <span><i style="border-color:#5EDCF4"></i>摄像头 CAM</span>
+    <span><i style="border-color:#FFB000"></i>雷达 RADAR</span>
+    <span><i style="border-color:#FF3B3B"></i>激光 LASER</span>
+    <span><i style="border-color:#38E08A"></i>雷达锁定 LOCK</span>
+  </div>
+</div>
+
+<div class="ctrl">
+  <div class="bar" id="pbar"></div>
+  <button id="play">❚❚ PAUSE</button>
+  <button id="reset">↺ VIEW</button>
+  <span class="spd">SPEED<input id="spd" type="range" min="0.25" max="2" step="0.25" value="0.7"></span>
+</div>
+<div class="hint">DRAG 旋转 · SCROLL 缩放</div>
+
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const SIM_Z_UP = (x,y,z)=>new THREE.Vector3(x, z, y);   // sim z-up -> three y-up
+const BUG_SCALE = 0.16;                                 // mosquitoes rendered larger-than-life
+
+let scene, camera, renderer, controls, clock;
+let data, frames, dt, dur;
+let bugs=[], lasers=[], lockRings=[], flashes=[];
+let playT=0, playing=true, speed=0.7;
+let kills=0;
+
+init();
+
+async function init(){
+  const res = await fetch('../assets/sim_run.json');
+  data = await res.json();
+  frames = data.frames; dt = data.dt; dur = frames.length*dt;
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x07090C, 0.06);
+  const [bx,by,bz] = data.bounds;
+  const cx=bx/2, cy=bz/2, cz=by/2;
+
+  camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.05, 100);
+  camera.position.set(bx*1.35, bz*1.6, by*1.4);
+
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setClearColor(0x07090C);
+  document.getElementById('app').appendChild(renderer.domElement);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(cx, cy, cz); controls.enableDamping=true; controls.dampingFactor=.08;
+  controls.minDistance=1.5; controls.maxDistance=18; controls.update();
+  saveHome();
+
+  // lights
+  scene.add(new THREE.AmbientLight(0x33424a, 1.1));
+  const key=new THREE.DirectionalLight(0xfff0d8, .8); key.position.set(bx, bz*2, by); scene.add(key);
+  const amber=new THREE.PointLight(0xFFB000, .5, 14); amber.position.set(cx, bz, cy); scene.add(amber);
+
+  buildRoom(bx,by,bz);
+  buildNodes();
+  buildBugs();
+  buildPools();
+
+  clock = new THREE.Clock();
+  addEventListener('resize', onResize);
+  setupUI();
+  document.getElementById('loader').classList.add('hide');
+  animate();
+}
+
+function buildRoom(bx,by,bz){
+  const grid=new THREE.GridHelper(Math.max(bx,by), Math.round(Math.max(bx,by)/0.5), 0x1d4a52, 0x122a30);
+  grid.position.set(bx/2, 0, by/2); scene.add(grid);
+  // floor plane (subtle)
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(bx,by),
+    new THREE.MeshBasicMaterial({color:0x0a1418, transparent:true, opacity:.5}));
+  floor.rotation.x=-Math.PI/2; floor.position.set(bx/2, -0.001, by/2); scene.add(floor);
+  // wireframe room box
+  const box=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(bx,bz,by)),
+    new THREE.LineBasicMaterial({color:0x1d4a52, transparent:true, opacity:.5}));
+  box.position.set(bx/2, bz/2, by/2); scene.add(box);
+}
+
+function nodeLabel(){ /* labels via sprites kept minimal for perf */ }
+
+function buildNodes(){
+  // cameras: small box + frustum cone toward center, cyan
+  for(const c of data.cameras){
+    const g=new THREE.Group(); const p=SIM_Z_UP(...c.p); g.position.copy(p);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.18), new THREE.MeshStandardMaterial({color:0x12333a, emissive:0x0a3b46})));
+    const cone=new THREE.Mesh(new THREE.ConeGeometry(.18,.4,4,1,true), new THREE.MeshBasicMaterial({color:0x5EDCF4, transparent:true, opacity:.18, side:THREE.DoubleSide, wireframe:true}));
+    const dir=new THREE.Vector3(data.bounds[0]/2,1,data.bounds[1]/2).sub(p).normalize();
+    cone.position.copy(dir.clone().multiplyScalar(.22)); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0), dir);
+    g.add(cone);
+    g.add(new THREE.PointLight(0x5EDCF4,.25,1.4));
+    scene.add(g);
+  }
+  // radars: dish (cone) + slow sweep ring, amber
+  for(const r of data.radars){
+    const g=new THREE.Group(); const p=SIM_Z_UP(...r.p); g.position.copy(p);
+    const dish=new THREE.Mesh(new THREE.SphereGeometry(.16,16,8,0,Math.PI*2,0,Math.PI/2),
+      new THREE.MeshStandardMaterial({color:0x3a2c08, emissive:0x4d3a08, side:THREE.DoubleSide, metalness:.4, roughness:.5}));
+    const dir=SIM_Z_UP(...r.b);
+    dish.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir);
+    g.add(dish);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(.18,.2,32), new THREE.MeshBasicMaterial({color:0xFFB000, transparent:true, opacity:.5, side:THREE.DoubleSide}));
+    ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), dir); ring.userData.spin=true; g.add(ring);
+    g.userData.ring=ring; scene.add(g);
+  }
+  // lasers: post + turret head, red
+  for(const e of data.emitters){
+    const g=new THREE.Group(); const p=SIM_Z_UP(...e.p); g.position.copy(p);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(.14,.14,.14), new THREE.MeshStandardMaterial({color:0x3a1112, emissive:0x5a1416})));
+    const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.34,8), new THREE.MeshStandardMaterial({color:0x888, metalness:.7, roughness:.3}));
+    barrel.geometry.translate(0,.17,0); g.add(barrel); g.userData.barrel=barrel;
+    g.add(new THREE.PointLight(0xFF3B3B,.3,1.4));
+    scene.add(g);
+  }
+}
+
+function buildMosquito(){
+  const g=new THREE.Group();
+  const bodyMat=new THREE.MeshStandardMaterial({color:0x2a2622, roughness:.7, metalness:.1});
+  const darkMat=new THREE.MeshStandardMaterial({color:0x15120f, roughness:.8});
+  // thorax + abdomen (z = forward in local)
+  const thorax=new THREE.Mesh(new THREE.SphereGeometry(.5,12,10), bodyMat); thorax.scale.set(.7,.7,1); g.add(thorax);
+  const abdomen=new THREE.Mesh(new THREE.CapsuleGeometry(.34,1.5,6,10), bodyMat);
+  abdomen.rotation.x=Math.PI/2; abdomen.position.z=-1.1; abdomen.scale.set(.85,.85,1); g.add(abdomen);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.36,10,8), darkMat); head.position.z=.6; g.add(head);
+  // proboscis
+  const prob=new THREE.Mesh(new THREE.CylinderGeometry(.04,.02,1.1,6), darkMat); prob.rotation.x=Math.PI/2; prob.position.z=1.25; g.add(prob);
+  // antennae
+  for(const s of [-1,1]){ const a=new THREE.Mesh(new THREE.CylinderGeometry(.02,.01,.7,4), darkMat); a.position.set(s*.12,.18,.85); a.rotation.set(-.5,0,s*.3); g.add(a);}
+  // legs (6, thin, splayed back)
+  for(let i=0;i<6;i++){ const s=i<3?-1:1; const k=i%3;
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.025,.012,2.0,4), darkMat);
+    leg.position.set(s*.3, -.1, .2-k*.5); leg.rotation.set(.6+k*.2, 0, s*(.7+k*.15)); g.add(leg);
+  }
+  // wings (2, translucent, flap)
+  const wingMat=new THREE.MeshStandardMaterial({color:0xbfe6ff, transparent:true, opacity:.22, side:THREE.DoubleSide, roughness:.2});
+  const wings=[];
+  for(const s of [-1,1]){ const w=new THREE.Mesh(new THREE.CircleGeometry(1.05,16), wingMat);
+    w.scale.set(.5,1,1); const pivot=new THREE.Group(); pivot.position.set(s*.12,.25,-.1);
+    w.position.set(s*1.0,0,0); pivot.add(w); pivot.userData.side=s; g.add(pivot); wings.push(pivot);
+  }
+  g.scale.setScalar(BUG_SCALE);
+  g.userData={wings, phase:Math.random()*6.28, deathT:-1};
+  return g;
+}
+
+function buildBugs(){
+  const n=frames[0].ins.length;
+  for(let i=0;i<n;i++){ const m=buildMosquito(); scene.add(m); bugs.push(m); }
+}
+
+function buildPools(){
+  // lock rings
+  for(let i=0;i<12;i++){ const r=new THREE.Mesh(new THREE.RingGeometry(.12,.16,24),
+      new THREE.MeshBasicMaterial({color:0x38E08A, transparent:true, opacity:.9, side:THREE.DoubleSide}));
+    r.visible=false; scene.add(r); lockRings.push(r); }
+  // laser beams (one per emitter)
+  for(const e of data.emitters){ const beam=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,1,6),
+      new THREE.MeshBasicMaterial({color:0xFF3B3B, transparent:true, opacity:.85, blending:THREE.AdditiveBlending}));
+    beam.visible=false; scene.add(beam);
+    const flash=new THREE.PointLight(0xFF3B3B,0,2); scene.add(flash);
+    lasers.push({beam,flash}); }
+  // kill flashes
+  for(let i=0;i<8;i++){ const f=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),
+      new THREE.MeshBasicMaterial({color:0xFFD080, transparent:true, opacity:0, blending:THREE.AdditiveBlending}));
+    f.visible=false; scene.add(f); flashes.push({mesh:f, t:-1}); }
+}
+
+// ---- playback ----
+let lastAlive=[];
+function sampleFrame(t){
+  const f=t/dt; let i0=Math.floor(f), a=f-i0;
+  if(i0>=frames.length-1){ i0=frames.length-1; a=0; }
+  return {i0, i1:Math.min(i0+1,frames.length-1), a};
+}
+
+function update(dtReal){
+  if(playing){ playT+=dtReal*speed; if(playT>=dur){ playT=0; resetLoop(); } }
+  const {i0,i1,a}=sampleFrame(playT);
+  const F0=frames[i0], F1=frames[i1];
+  const now=playT;
+
+  // bugs
+  let live=0;
+  for(let k=0;k<bugs.length;k++){
+    const m=bugs[k]; const s0=F0.ins[k], s1=F1.ins[k];
+    const alive=s0.a===1;
+    if(alive){
+      live++;
+      const p=SIM_Z_UP(...s0.p).lerp(SIM_Z_UP(...s1.p), a);
+      const vel=SIM_Z_UP(...s1.p).sub(SIM_Z_UP(...s0.p));
+      m.visible=true; m.userData.deathT=-1;
+      m.position.copy(p);
+      // heading toward velocity (lookAt aims local -Z; head is +Z, so target = p - vel)
+      if(vel.lengthSq()>1e-7){ const look=p.clone().sub(vel.normalize());
+        const q=new THREE.Quaternion(); const mtx=new THREE.Matrix4().lookAt(p,look,new THREE.Vector3(0,1,0));
+        q.setFromRotationMatrix(mtx); m.quaternion.slerp(q,.2); }
+      // wing flap (fast) + body hover bob
+      m.userData.phase+=dtReal*speed*55;
+      const flap=Math.sin(m.userData.phase)*1.1;
+      for(const w of m.userData.wings){ w.rotation.z = w.userData.side*(0.5+flap); }
+      m.children[0].position.y=Math.sin(m.userData.phase*0.25)*0.04;
+      setOpacity(m,1);
+    } else if(lastAlive[k] || (m.userData.deathT<0 && m.visible)){
+      m.userData.deathT=now;   // just died -> start death anim
+    }
+    // death animation
+    if(!alive && m.userData.deathT>=0){
+      const e=Math.min((now-m.userData.deathT)/0.7,1);
+      if(e>=1){ m.visible=false; } else {
+        m.visible=true; m.position.y=Math.max(0.02, m.position.y-dtReal*speed*1.2*(1+e*3));
+        m.rotation.z+=dtReal*speed*8; setOpacity(m, 1-e);
+      }
+    }
+    lastAlive[k]=alive;
+  }
+
+  // lasers
+  let firing=0;
+  for(let j=0;j<lasers.length;j++){
+    const e=F0.las[j]; const {beam,flash}=lasers[j];
+    if(e.on){
+      firing++;
+      const p=SIM_Z_UP(...e.p);
+      const tgt = e.tg? SIM_Z_UP(...e.tg) : p.clone().add(SIM_Z_UP(...e.d).multiplyScalar(e.L));
+      orientCylinder(beam, p, tgt); beam.visible=true;
+      flash.position.copy(tgt); flash.intensity=2.2+Math.random();
+      pointBarrel(j, SIM_Z_UP(...e.d));
+    } else { beam.visible=false; flash.intensity=0; }
+  }
+
+  // radar sweep rings spin
+  scene.traverse(o=>{ if(o.userData&&o.userData.spin) o.rotation.z+=dtReal*1.4; });
+
+  // lock reticles
+  const locks=F0.lk||[]; const trk=F0.trk||[]; let nLock=0;
+  for(let i=0;i<lockRings.length;i++){
+    if(i<trk.length && locks[i]){ const r=lockRings[i]; r.visible=true; nLock++;
+      r.position.copy(SIM_Z_UP(...trk[i])); r.quaternion.copy(camera.quaternion);
+      r.scale.setScalar(1+0.12*Math.sin(now*9+i)); }
+    else lockRings[i].visible=false;
+  }
+
+  // kill flashes (spawn from kill events in this frame window)
+  for(const kx of F0.kx){ spawnFlash(SIM_Z_UP(...kx.p), now); }
+  for(const fl of flashes){ if(fl.t>=0){ const e=Math.min((now-fl.t)/0.4,1);
+    if(e>=1){ fl.mesh.visible=false; fl.t=-1; } else { fl.mesh.visible=true; fl.mesh.scale.setScalar(1+e*5); fl.mesh.material.opacity=0.9*(1-e); } } }
+
+  // HUD
+  kills = F0.ins.filter(x=>x.a===0).length;
+  document.getElementById('tT').textContent=now.toFixed(1);
+  document.getElementById('tLive').textContent=live;
+  document.getElementById('tKills').textContent=kills;
+  document.getElementById('tLocks').textContent=nLock;
+  document.getElementById('pbar').style.width=(playT/dur*100)+'%';
+  document.getElementById('status').innerHTML = firing? 'ENGAGE: <b style="color:#FF3B3B">FIRING</b>' : 'LINK: <b>ACTIVE</b>';
+}
+
+let flashIdx=0, lastKillFrame=-1;
+function spawnFlash(pos, now){
+  // throttle: one spawn per kill event occurrence
+  const f=flashes[flashIdx%flashes.length]; flashIdx++;
+  f.mesh.position.copy(pos); f.mesh.visible=true; f.mesh.scale.setScalar(1); f.mesh.material.opacity=0.9; f.t=now;
+}
+
+function setOpacity(group,o){ group.traverse(c=>{ if(c.material){ c.material.transparent=true;
+  if(c.material.userData._baseOp===undefined) c.material.userData._baseOp=c.material.opacity;
+  c.material.opacity=c.material.userData._baseOp*o; }}); }
+function orientCylinder(cyl, a, b){ const d=b.clone().sub(a); const len=d.length();
+  cyl.scale.set(1,len,1); cyl.position.copy(a.clone().add(b).multiplyScalar(.5));
+  cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d.normalize()); }
+function pointBarrel(j, dir){ const g=scene.children.find(o=>o.userData.barrel && o.userData._lid===j); }
+function resetLoop(){ for(let k=0;k<bugs.length;k++){ bugs[k].userData.deathT=-1; bugs[k].visible=true; setOpacity(bugs[k],1); lastAlive[k]=true; } }
+
+// barrels: tag emitter groups with an index so we can aim them
+function tagBarrels(){ let j=0; scene.traverse(o=>{ if(o.userData&&o.userData.barrel){ o.userData._lid=j++; } }); }
+
+function animate(){ requestAnimationFrame(animate); const d=Math.min(clock.getDelta(),0.05);
+  update(d); controls.update(); renderer.render(scene,camera); }
+
+// ---- UI ----
+let home={pos:null,tgt:null};
+function saveHome(){ home.pos=camera.position.clone(); home.tgt=controls.target.clone(); }
+function setupUI(){
+  tagBarrels();
+  document.getElementById('play').onclick=(e)=>{ playing=!playing; e.target.textContent=playing?'❚❚ PAUSE':'▶ PLAY'; };
+  document.getElementById('reset').onclick=()=>{ camera.position.copy(home.pos); controls.target.copy(home.tgt); controls.update(); };
+  document.getElementById('spd').oninput=(e)=>{ speed=parseFloat(e.target.value); };
+  const dots=document.getElementById('ldot'); // noop
+}
+function onResize(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); }
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+.DS_Store
+
+# build artifacts / large outputs
+runs/
+datasets/
+*.pt
+
+# media excluded by default — but keep the site's committed assets
+*.mp4
+*.gif
+*.png
+!site/assets/**
+!docs/**/*.png
+
+# local-only harness config
+.claude/settings.local.json
